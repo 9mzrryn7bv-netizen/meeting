@@ -325,6 +325,41 @@
     .editable:hover { box-shadow: inset 0 0 0 2px #1A73E8; }
     .editing { padding: 0 !important; box-shadow: inset 0 0 0 2px #1A73E8; }
 
+    /* Merge selection mode */
+    body.merge-mode table.schedule td {
+      cursor: crosshair !important;
+      user-select: none;
+    }
+    table.schedule td.sel-cell {
+      background: #D2E3FC !important;
+      box-shadow: inset 0 0 0 2px #1A73E8 !important;
+    }
+    .merge-toolbar {
+      display: none;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: #E8F0FE;
+      border: 1px solid #8AB4F8;
+      border-radius: 8px;
+      padding: 8px 14px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      color: #174EA6;
+    }
+    .merge-toolbar.active { display: flex; }
+    .btn-merge-active {
+      background: #1A73E8 !important;
+      color: #FFF !important;
+      border-color: #1557B0 !important;
+    }
+    .btn-danger {
+      background: #FFF;
+      color: #B3261E;
+      border-color: #E5A09B;
+    }
+    .btn-danger:hover { background: #FCE8E6; }
+
     .cell-editor {
       width: 100%; height: 100%; min-height: 30px; border: none; outline: none;
       resize: none; padding: 5px 6px; font-family: inherit; font-size: 14px;
@@ -383,11 +418,23 @@
 
     <!-- Section 2: Morning Meeting Calendar -->
     <div class="section-heading" id="calendarHeading" style="display:none;">
-      <h2>📅 早會行事曆</h2>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <h2>📅 早會行事曆</h2>
+        <button class="btn btn-secondary" id="mergeModeBtn" onclick="toggleMergeMode()" style="padding:4px 10px;font-size:12.5px;">⊞ 合併 / 取消合併</button>
+      </div>
       <div class="legend">
         <span class="legend-item"><span class="swatch" style="background:#B6D7A8;"></span>日期 / ★約定出席</span>
         <span class="legend-item"><span class="swatch" style="background:#FFFF00;"></span>喜訊分享 / 待填主題</span>
         <span class="legend-item"><span class="swatch" style="background:#F4CCCC;"></span>國定假日</span>
+      </div>
+    </div>
+
+    <div class="merge-toolbar" id="mergeToolbar">
+      <span>⊞ <strong>合併模式</strong>：請點選「起點」與「終點」儲存格（或直接拖曳選取多格），再按合併；點選已合併的格子可按取消合併。</span>
+      <div style="margin-left:auto;display:flex;gap:6px;">
+        <button class="btn" id="doMergeBtn" onclick="applyMerge()" disabled>✓ 合併所選</button>
+        <button class="btn btn-danger" id="doUnmergeBtn" onclick="applyUnmerge()" disabled>✂ 取消合併</button>
+        <button class="btn btn-secondary" onclick="toggleMergeMode(false)">完成</button>
       </div>
     </div>
 
@@ -403,6 +450,120 @@
     let activeSheetIdx = 0;
     let activeEdit = null;
     let toastTimer = null;
+    let mergeMode = false;
+    let selAnchor = null; // { r1, c1, r2, c2 }
+    let selRange = null;  // { r1, c1, r2, c2 }
+    let isDraggingSel = false;
+
+    document.addEventListener("mouseup", () => { isDraggingSel = false; });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && mergeMode) toggleMergeMode(false);
+    });
+
+    function toggleMergeMode(forceState) {
+      mergeMode = typeof forceState === "boolean" ? forceState : !mergeMode;
+      selAnchor = null;
+      selRange = null;
+      isDraggingSel = false;
+      document.body.classList.toggle("merge-mode", mergeMode);
+      document.getElementById("mergeToolbar").classList.toggle("active", mergeMode);
+      document.getElementById("mergeModeBtn").classList.toggle("btn-merge-active", mergeMode);
+      updateSelectionVisuals();
+    }
+
+    function getCellBox(r, c) {
+      const sh = scheduleData.sheets[activeSheetIdx];
+      const m = (sh.merges || []).find(
+        (x) => r >= x.r1 && r <= x.r2 && c >= x.c1 && c <= x.c2
+      );
+      return m ? { r1: m.r1, c1: m.c1, r2: m.r2, c2: m.c2, isMerged: true }
+               : { r1: r, c1: c, r2: r, c2: c, isMerged: false };
+    }
+
+    function updateSelectionVisuals() {
+      const cells = document.querySelectorAll("#scheduleTable td");
+      cells.forEach((td) => {
+        const r = Number(td.dataset.r);
+        const c = Number(td.dataset.c);
+        const r2 = Number(td.dataset.r2);
+        const c2 = Number(td.dataset.c2);
+        const inSel = selRange && !(r2 < selRange.r1 || r > selRange.r2 || c2 < selRange.c1 || c > selRange.c2);
+        td.classList.toggle("sel-cell", Boolean(inSel));
+      });
+      const canMerge = selRange && (selRange.r2 > selRange.r1 || selRange.c2 > selRange.c1);
+      let canUnmerge = false;
+      if (selRange) {
+        const sh = scheduleData.sheets[activeSheetIdx];
+        canUnmerge = (sh.merges || []).some(
+          (m) => !(m.r2 < selRange.r1 || m.r1 > selRange.r2 || m.c2 < selRange.c1 || m.c1 > selRange.c2)
+        );
+      }
+      const mBtn = document.getElementById("doMergeBtn");
+      const uBtn = document.getElementById("doUnmergeBtn");
+      if (mBtn) mBtn.disabled = !canMerge;
+      if (uBtn) uBtn.disabled = !canUnmerge;
+    }
+
+    async function applyMerge() {
+      if (!selRange) return;
+      try {
+        const resp = await fetch("/api/merge", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "merge",
+            sheetIndex: activeSheetIdx,
+            r1: selRange.r1, c1: selRange.c1,
+            r2: selRange.r2, c2: selRange.c2,
+            editor: editorInput.value.trim(),
+          }),
+        });
+        const res = await resp.json();
+        if (res.ok) {
+          scheduleData.sheets[activeSheetIdx] = res.sheet;
+          scheduleData.version = res.version;
+          scheduleData.lastEditedBy = res.lastEditedBy;
+          scheduleData.lastEditedAt = res.lastEditedAt;
+          selAnchor = null;
+          selRange = null;
+          renderActiveSheet();
+          updateMetaInfo();
+          showToast("✓ 已合併儲存格並同步給所有人");
+        }
+      } catch (err) {
+        showToast("⚠ 合併失敗，請檢查連線");
+      }
+    }
+
+    async function applyUnmerge() {
+      if (!selRange) return;
+      try {
+        const resp = await fetch("/api/merge", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "unmerge",
+            sheetIndex: activeSheetIdx,
+            r: selRange.r1, c: selRange.c1,
+            editor: editorInput.value.trim(),
+          }),
+        });
+        const res = await resp.json();
+        if (res.ok) {
+          scheduleData.sheets[activeSheetIdx] = res.sheet;
+          scheduleData.version = res.version;
+          scheduleData.lastEditedBy = res.lastEditedBy;
+          scheduleData.lastEditedAt = res.lastEditedAt;
+          selAnchor = null;
+          selRange = null;
+          renderActiveSheet();
+          updateMetaInfo();
+          showToast("✓ 已取消合併並同步給所有人");
+        }
+      } catch (err) {
+        showToast("⚠ 取消合併失敗，請檢查連線");
+      }
+    }
 
     const editorInput = document.getElementById("editorName");
     editorInput.value = localStorage.getItem("morning_meeting_editor") || "";
@@ -440,6 +601,8 @@
         btn.textContent = sh.name;
         btn.onclick = () => {
           activeSheetIdx = idx;
+          selAnchor = null;
+          selRange = null;
           window.location.hash = encodeURIComponent(sh.name);
           renderTabs();
           renderActiveSheet();
@@ -451,6 +614,7 @@
     function bindInlineEdit(el, rIdx, cIdx, opts = {}) {
       el.classList.add("editable");
       el.addEventListener("click", () => {
+        if (mergeMode && opts.isScheduleCell) return;
         if (el.classList.contains("editing")) return;
         const sh = scheduleData.sheets[activeSheetIdx];
         const cell = sh.rows[rIdx][cIdx];
@@ -688,12 +852,52 @@
           const valStr = cell.v ?? "";
           td.className = `s-${s}${isTimeLike(valStr) ? " time-cell" : ""}`;
           td.textContent = valStr;
+          const endR = m ? rIdx + m.rowspan - 1 : rIdx;
+          const endC = m ? cIdx + m.colspan - 1 : cIdx;
+          td.dataset.r = rIdx;
+          td.dataset.c = cIdx;
+          td.dataset.r2 = endR;
+          td.dataset.c2 = endC;
+
+          td.addEventListener("mousedown", (e) => {
+            if (!mergeMode) return;
+            e.preventDefault();
+            const box = getCellBox(rIdx, cIdx);
+            // If user already clicked an anchor and clicks another cell (without dragging), extend range
+            if (selAnchor && !isDraggingSel && (e.shiftKey || (selRange && selRange.r1 === selAnchor.r1 && selRange.c1 === selAnchor.c1 && (box.r1 !== selAnchor.r1 || box.c1 !== selAnchor.c1)))) {
+              selRange = {
+                r1: Math.min(selAnchor.r1, box.r1),
+                c1: Math.min(selAnchor.c1, box.c1),
+                r2: Math.max(selAnchor.r2, box.r2),
+                c2: Math.max(selAnchor.c2, box.c2),
+              };
+            } else {
+              selAnchor = box;
+              selRange = { r1: box.r1, c1: box.c1, r2: box.r2, c2: box.c2 };
+            }
+            isDraggingSel = true;
+            updateSelectionVisuals();
+          });
+
+          td.addEventListener("mouseenter", () => {
+            if (!mergeMode || !isDraggingSel || !selAnchor) return;
+            const box = getCellBox(rIdx, cIdx);
+            selRange = {
+              r1: Math.min(selAnchor.r1, box.r1),
+              c1: Math.min(selAnchor.c1, box.c1),
+              r2: Math.max(selAnchor.r2, box.r2),
+              c2: Math.max(selAnchor.c2, box.c2),
+            };
+            updateSelectionVisuals();
+          });
+
           bindInlineEdit(td, rIdx, cIdx, { isScheduleCell: true });
           tr.appendChild(td);
         });
         tbody.appendChild(tr);
       }
       table.appendChild(tbody);
+      updateSelectionVisuals();
     }
 
     function exportPng() {
