@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>116年 (2027) 早會行事曆 — 線上協作版</title>
+  <style>
+    :root {
+      --green: #B6D7A8;
+      --green-dark: #38761D;
+      --yellow: #FFFF00;
+      --pink: #F4CCCC;
+      --peach: #F9CB9C;
+      --border: #000000;
+      --bg: #F3F6F2;
+      --card: #FFFFFF;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: #111;
+    }
+
+    /* Top bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: #FFFFFF;
+      border-bottom: 1px solid #D8E2D5;
+      padding: 10px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-badge {
+      background: var(--green);
+      color: #111;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid #7BA86C;
+      font-size: 13px;
+    }
+    .brand h1 { margin: 0; font-size: 17px; font-weight: 700; color: #1A2E1A; }
+
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .editor-box {
+      display: flex; align-items: center; gap: 6px; font-size: 13px;
+      background: #F4F8F2; border: 1px solid #C6DBC0; border-radius: 6px; padding: 4px 10px;
+    }
+    .editor-box input {
+      border: none; background: transparent; outline: none; width: 90px;
+      font-size: 13px; font-family: inherit; color: #111;
+    }
+    .sync-status { font-size: 12px; color: #4A664A; display: flex; align-items: center; gap: 5px; padding: 0 6px; }
+    .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: #34A853; display: inline-block; }
+
+    .btn {
+      appearance: none; border: 1px solid #2E6B27; background: #38761D; color: #FFF;
+      font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 6px;
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+      transition: background 0.15s;
+    }
+    .btn:hover { background: #2A5B15; }
+    .btn-secondary { background: #FFF; color: #24471A; border-color: #9CC090; }
+    .btn-secondary:hover { background: #EEF6EB; }
+
+    /* Month tabs */
+    .tabs-bar {
+      background: #FFFFFF;
+      border-bottom: 1px solid #DCE5D8;
+      padding: 8px 18px 0;
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: thin;
+    }
+    .tab-btn {
+      appearance: none; border: 1px solid #C8D9C2; border-bottom: none;
+      background: #F3F7F1; color: #2C4426; padding: 7px 14px; font-size: 14px;
+      font-weight: 600; border-radius: 8px 8px 0 0; cursor: pointer; white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .tab-btn:hover { background: #E3F0DD; }
+    .tab-btn.active { background: var(--green); color: #000; border-color: #6B9E5C; position: relative; top: 1px; }
+
+    /* Main container */
+    .container {
+      max-width: 1280px;
+      margin: 14px auto 36px;
+      padding: 0 16px;
+    }
+
+    .hint-strip {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 8px; font-size: 12.5px; color: #4B5C4B; margin-bottom: 12px;
+    }
+
+    /* Section 1: Theme & Duty Info Card (clearly separated from Calendar) */
+    .meta-card {
+      background: #FFFFFF;
+      border: 2px solid #7CA570;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+      margin-bottom: 22px;
+    }
+
+    .meta-header {
+      background: var(--green);
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid #000;
+    }
+
+    .meta-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: #000;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .meta-span-badge {
+      font-size: 13px;
+      font-weight: 600;
+      background: rgba(255,255,255,0.75);
+      border: 1px solid #5B8350;
+      padding: 2px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .meta-manager {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .meta-manager-val {
+      background: #FFFFFF;
+      border: 1px solid #000;
+      border-radius: 5px;
+      padding: 3px 14px;
+      min-width: 90px;
+      text-align: center;
+      cursor: text;
+    }
+    .meta-manager-val:hover { box-shadow: inset 0 0 0 2px #1A73E8; }
+
+    .meta-body {
+      padding: 14px 16px;
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 900px) {
+      .meta-body { grid-template-columns: 1fr; }
+    }
+
+    .theme-box {
+      border: 1px solid #000;
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .theme-box-label {
+      background: var(--peach);
+      font-weight: 700;
+      font-size: 14px;
+      padding: 7px 12px;
+      border-bottom: 1px solid #000;
+      text-align: center;
+    }
+
+    .theme-box-val {
+      flex: 1;
+      min-height: 58px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 16px;
+      font-weight: 700;
+      background: #FFFBF5;
+      cursor: text;
+      white-space: pre-wrap;
+    }
+    .theme-box-val.placeholder { color: #999; font-weight: 400; font-size: 14px; }
+    .theme-box-val:hover { box-shadow: inset 0 0 0 2px #1A73E8; }
+
+    .duty-table-wrap {
+      overflow-x: auto;
+    }
+
+    table.duty-table {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1px solid #000;
+    }
+
+    table.duty-table th {
+      background: #EEF5EB;
+      border: 1px solid #000;
+      padding: 6px 8px;
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    table.duty-table td {
+      border: 1px solid #000;
+      padding: 7px 8px;
+      font-size: 14px;
+      text-align: center;
+      background: #FFF;
+      white-space: nowrap;
+    }
+    table.duty-table td.period-col {
+      background: #F7FAF6;
+      font-weight: 700;
+      color: #2B4A23;
+    }
+
+    /* Section 2: Calendar section divider */
+    .section-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 0 0 8px;
+      padding: 0 2px;
+    }
+    .section-heading h2 {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 700;
+      color: #1E3A1E;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12px;
+      color: #444;
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 4px; }
+    .swatch {
+      width: 13px; height: 13px; border: 1px solid #000; display: inline-block; border-radius: 2px;
+    }
+
+    /* Main calendar table */
+    .sheet-wrap {
+      overflow-x: auto;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+    }
+
+    table.schedule {
+      width: 100%;
+      min-width: 1040px;
+      border-collapse: collapse;
+      background: #FFFFFF;
+      table-layout: fixed;
+    }
+
+    table.schedule td {
+      border: 1px solid var(--border);
+      padding: 6px 8px;
+      text-align: center;
+      vertical-align: middle;
+      font-size: 14px;
+      line-height: 1.4;
+      white-space: pre-wrap;
+      word-break: break-word;
+      height: 32px;
+      transition: outline 0.1s;
+    }
+
+    table.schedule td.time-cell,
+    table.duty-table td.time-cell {
+      white-space: nowrap;
+      word-break: normal;
+      padding: 6px 4px;
+      font-variant-numeric: tabular-nums;
+      font-size: 13.5px;
+    }
+
+    /* Exact Excel styles */
+    td.s-1 { background: var(--green); font-weight: 700; font-size: 15px; }
+    td.s-2 { background: #FFFFFF; }
+    td.s-3 { background: var(--green); font-weight: 600; font-size: 14.5px; }
+    td.s-4 { background: #FFFFFF; }
+    td.s-5 { background: var(--yellow); }
+    td.s-6 { background: var(--pink); color: #990000; font-weight: 700; }
+    td.s-7 { background: var(--peach); font-weight: 700; }
+    td.s-9 { background: #FFFFFF; font-weight: 700; }
+
+    .editable { cursor: text; }
+    .editable:hover { box-shadow: inset 0 0 0 2px #1A73E8; }
+    .editing { padding: 0 !important; box-shadow: inset 0 0 0 2px #1A73E8; }
+
+    .cell-editor {
+      width: 100%; height: 100%; min-height: 30px; border: none; outline: none;
+      resize: none; padding: 5px 6px; font-family: inherit; font-size: 14px;
+      text-align: center; background: #FFFDF0; color: #000; display: block;
+    }
+
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; background: #1E3A1E; color: #FFF;
+      padding: 9px 16px; border-radius: 8px; font-size: 13px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.2); opacity: 0; transform: translateY(10px);
+      transition: all 0.2s ease; pointer-events: none; z-index: 200;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media print {
+      .topbar, .tabs-bar, .hint-strip, .toast { display: none !important; }
+      body { background: #FFF; }
+      .container { margin: 0; padding: 0; max-width: none; }
+      .meta-card, .sheet-wrap { box-shadow: none; }
+      table.schedule { min-width: 0; }
+      * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">116年 / 2027</span>
+      <h1>早會行事曆 線上協作版</h1>
+    </div>
+    <div class="controls">
+      <label class="editor-box" title="填寫你的名字，讓大家知道最新是誰修改的">
+        <span>編輯者：</span>
+        <input id="editorName" type="text" placeholder="輸入名字" maxlength="20" />
+      </label>
+      <span class="sync-status" id="syncStatus">
+        <span class="sync-dot"></span>
+        <span id="syncText">已同步</span>
+      </span>
+      <button class="btn" onclick="exportPng()">🖼 匯出 PNG</button>
+      <a class="btn btn-secondary" href="/api/export.xlsx">⬇ 匯出 Excel</a>
+      <button class="btn btn-secondary" onclick="window.print()">🖨 列印</button>
+    </div>
+  </header>
+
+  <nav class="tabs-bar" id="tabsBar"></nav>
+
+  <main class="container">
+    <div class="hint-strip">
+      <div>💡 <strong>點一下任一欄位或儲存格即可直接修改</strong>（<code>Enter</code> 儲存、<code>Shift+Enter</code> 換行、<code>Esc</code> 取消）</div>
+      <div id="lastEditInfo"></div>
+    </div>
+
+    <!-- Section 1: Monthly Theme, Manager, Host, DJ -->
+    <section class="meta-card" id="metaCard" style="display:none;"></section>
+
+    <!-- Section 2: Morning Meeting Calendar -->
+    <div class="section-heading" id="calendarHeading" style="display:none;">
+      <h2>📅 早會行事曆</h2>
+      <div class="legend">
+        <span class="legend-item"><span class="swatch" style="background:#B6D7A8;"></span>日期 / ★約定出席</span>
+        <span class="legend-item"><span class="swatch" style="background:#FFFF00;"></span>喜訊分享 / 待填主題</span>
+        <span class="legend-item"><span class="swatch" style="background:#F4CCCC;"></span>國定假日</span>
+      </div>
+    </div>
+
+    <div class="sheet-wrap">
+      <table class="schedule" id="scheduleTable"></table>
+    </div>
+  </main>
+
+  <div class="toast" id="toast">已自動儲存</div>
+
+  <script>
+    let scheduleData = null;
+    let activeSheetIdx = 0;
+    let activeEdit = null;
+    let toastTimer = null;
+
+    const editorInput = document.getElementById("editorName");
+    editorInput.value = localStorage.getItem("morning_meeting_editor") || "";
+    editorInput.addEventListener("input", () => {
+      localStorage.setItem("morning_meeting_editor", editorInput.value.trim());
+    });
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 1800);
+    }
+
+    function updateMetaInfo() {
+      if (!scheduleData) return;
+      const by = scheduleData.lastEditedBy || "系統";
+      const at = scheduleData.lastEditedAt || "";
+      document.getElementById("lastEditInfo").textContent =
+        at ? `最後更新：${by}（${at}）` : "";
+    }
+
+    function isTimeLike(val) {
+      const s = (val || "").trim();
+      return /^\d{4}\s*[-–~]\s*\d{4}$/.test(s) || /^\d{4}\/\d{2}\/\d{2}$/.test(s);
+    }
+
+    function renderTabs() {
+      const bar = document.getElementById("tabsBar");
+      bar.innerHTML = "";
+      scheduleData.sheets.forEach((sh, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "tab-btn" + (idx === activeSheetIdx ? " active" : "");
+        btn.textContent = sh.name;
+        btn.onclick = () => {
+          activeSheetIdx = idx;
+          window.location.hash = encodeURIComponent(sh.name);
+          renderTabs();
+          renderActiveSheet();
+        };
+        bar.appendChild(btn);
+      });
+    }
+
+    function bindInlineEdit(el, rIdx, cIdx, opts = {}) {
+      el.classList.add("editable");
+      el.addEventListener("click", () => {
+        if (el.classList.contains("editing")) return;
+        const sh = scheduleData.sheets[activeSheetIdx];
+        const cell = sh.rows[rIdx][cIdx];
+        const origVal = cell.v ?? "";
+
+        activeEdit = { r: rIdx, c: cIdx };
+        el.classList.add("editing");
+        el.classList.remove("placeholder");
+
+        const ta = document.createElement("textarea");
+        ta.className = "cell-editor";
+        ta.value = origVal;
+        ta.rows = Math.max(1, origVal.split("\n").length);
+        el.innerHTML = "";
+        el.appendChild(ta);
+        ta.focus();
+        ta.setSelectionRange(ta.value.length, ta.value.length);
+
+        let finished = false;
+        async function finish(save) {
+          if (finished) return;
+          finished = true;
+          activeEdit = null;
+          const newVal = save ? ta.value : origVal;
+          el.classList.remove("editing");
+
+          if (opts.placeholder && newVal.trim() === "") {
+            el.textContent = opts.placeholder;
+            el.classList.add("placeholder");
+          } else {
+            el.textContent = newVal;
+          }
+
+          if (save && newVal !== origVal) {
+            cell.v = newVal;
+            try {
+              const resp = await fetch("/api/cell", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  sheetIndex: activeSheetIdx,
+                  row: rIdx,
+                  col: cIdx,
+                  value: newVal,
+                  editor: editorInput.value.trim(),
+                }),
+              });
+              const res = await resp.json();
+              if (res.ok) {
+                scheduleData.version = res.version;
+                scheduleData.lastEditedBy = res.lastEditedBy;
+                scheduleData.lastEditedAt = res.lastEditedAt;
+                cell.s = res.style;
+                if (opts.isScheduleCell) {
+                  el.className = `s-${res.style} editable${isTimeLike(newVal) ? " time-cell" : ""}`;
+                }
+                updateMetaInfo();
+                showToast("✓ 已儲存並同步給所有人");
+              }
+            } catch (err) {
+              showToast("⚠ 儲存失敗，請檢查連線");
+            }
+          }
+        }
+
+        ta.addEventListener("blur", () => finish(true));
+        ta.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            finish(true);
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            finish(false);
+          }
+        });
+      });
+    }
+
+    function renderMetaCard(sh) {
+      const card = document.getElementById("metaCard");
+      const heading = document.getElementById("calendarHeading");
+      const isMonthly = sh.name !== "2027輪值總表" && sh.rows.length >= 6;
+      if (!isMonthly) {
+        card.style.display = "none";
+        heading.style.display = "none";
+        return false;
+      }
+
+      card.style.display = "block";
+      heading.style.display = "flex";
+      card.innerHTML = "";
+
+      const cnMonth = sh.rows[0][2]?.v || sh.name;
+      const managerVal = sh.rows[0][7]?.v || "";
+      const lastIdx = sh.rows.length - 1;
+      const themeVal = sh.rows[lastIdx][7]?.v || "";
+      const spanVal = sh.rows[lastIdx][1]?.v || `${sh.rows[1][2]?.v || ""} ~ ${sh.rows[2][3]?.v || ""}`;
+
+      // Header bar
+      const header = document.createElement("div");
+      header.className = "meta-header";
+
+      const titleDiv = document.createElement("div");
+      titleDiv.className = "meta-title";
+      titleDiv.innerHTML = `<span>116年 第 ${cnMonth} 工作月</span><span class="meta-span-badge">工作月：${spanVal}</span>`;
+
+      const mgrDiv = document.createElement("div");
+      mgrDiv.className = "meta-manager";
+      const mgrLabel = document.createElement("span");
+      mgrLabel.textContent = "早會組輪值襄經理：";
+      const mgrBox = document.createElement("div");
+      mgrBox.className = "meta-manager-val";
+      mgrBox.textContent = managerVal;
+      bindInlineEdit(mgrBox, 0, 7);
+      mgrDiv.appendChild(mgrLabel);
+      mgrDiv.appendChild(mgrBox);
+
+      header.appendChild(titleDiv);
+      header.appendChild(mgrDiv);
+      card.appendChild(header);
+
+      // Body: Theme Box + Host/DJ Duty Table
+      const body = document.createElement("div");
+      body.className = "meta-body";
+
+      // Theme box
+      const themeBox = document.createElement("div");
+      themeBox.className = "theme-box";
+      themeBox.innerHTML = `<div class="theme-box-label">🎯 本月主題</div>`;
+      const themeValEl = document.createElement("div");
+      themeValEl.className = "theme-box-val" + (themeVal.trim() === "" ? " placeholder" : "");
+      themeValEl.textContent = themeVal.trim() === "" ? "點擊輸入本月主題..." : themeVal;
+      bindInlineEdit(themeValEl, lastIdx, 7, { placeholder: "點擊輸入本月主題..." });
+      themeBox.appendChild(themeValEl);
+      body.appendChild(themeBox);
+
+      // Host & DJ table
+      const dutyWrap = document.createElement("div");
+      dutyWrap.className = "duty-table-wrap";
+      const dTable = document.createElement("table");
+      dTable.className = "duty-table";
+      dTable.innerHTML = `
+        <thead>
+          <tr>
+            <th>區間</th>
+            <th>主持人</th>
+            <th>主持起始日</th>
+            <th>主持結束日</th>
+            <th>DJ</th>
+            <th>DJ 起始日</th>
+            <th>DJ 結束日</th>
+          </tr>
+        </thead>
+      `;
+      const dTbody = document.createElement("tbody");
+      [
+        { label: "上半月", r: 1 },
+        { label: "下半月", r: 2 },
+      ].forEach(({ label, r }) => {
+        const tr = document.createElement("tr");
+        const tdPeriod = document.createElement("td");
+        tdPeriod.className = "period-col";
+        tdPeriod.textContent = label;
+        tr.appendChild(tdPeriod);
+
+        [1, 2, 3, 5, 6, 7].forEach((c) => {
+          const td = document.createElement("td");
+          const val = sh.rows[r][c]?.v || "";
+          td.textContent = val;
+          if (isTimeLike(val)) td.classList.add("time-cell");
+          bindInlineEdit(td, r, c);
+          tr.appendChild(td);
+        });
+        dTbody.appendChild(tr);
+      });
+      dTable.appendChild(dTbody);
+      dutyWrap.appendChild(dTable);
+      body.appendChild(dutyWrap);
+
+      card.appendChild(body);
+      return true;
+    }
+
+    function renderActiveSheet() {
+      const sh = scheduleData.sheets[activeSheetIdx];
+      const isMonthly = renderMetaCard(sh);
+
+      const startRow = isMonthly ? 3 : 0;
+      const endRow = isMonthly ? sh.rows.length - 3 : sh.rows.length - 1;
+
+      const table = document.getElementById("scheduleTable");
+      table.innerHTML = "";
+
+      const colgroup = document.createElement("colgroup");
+      const widths = sh.colWidths || [13, 21, 13, 21, 13, 21, 13, 21];
+      const total = widths.reduce((a, b) => a + b, 0);
+      widths.forEach((w) => {
+        const col = document.createElement("col");
+        col.style.width = ((w / total) * 100).toFixed(2) + "%";
+        colgroup.appendChild(col);
+      });
+      table.appendChild(colgroup);
+
+      const mergeTopLeft = new Map();
+      const mergeCovered = new Set();
+      (sh.merges || []).forEach((m) => {
+        if (m.r1 < startRow || m.r2 > endRow) return;
+        mergeTopLeft.set(`${m.r1},${m.c1}`, {
+          rowspan: m.r2 - m.r1 + 1,
+          colspan: m.c2 - m.c1 + 1,
+        });
+        for (let r = m.r1; r <= m.r2; r++) {
+          for (let c = m.c1; c <= m.c2; c++) {
+            if (r !== m.r1 || c !== m.c1) mergeCovered.add(`${r},${c}`);
+          }
+        }
+      });
+
+      const tbody = document.createElement("tbody");
+      for (let rIdx = startRow; rIdx <= endRow; rIdx++) {
+        const row = sh.rows[rIdx];
+        const tr = document.createElement("tr");
+        row.forEach((cell, cIdx) => {
+          const key = `${rIdx},${cIdx}`;
+          if (mergeCovered.has(key)) return;
+
+          const td = document.createElement("td");
+          const m = mergeTopLeft.get(key);
+          if (m) {
+            if (m.rowspan > 1) td.rowSpan = m.rowspan;
+            if (m.colspan > 1) td.colSpan = m.colspan;
+          }
+
+          const s = cell.s ?? 4;
+          const valStr = cell.v ?? "";
+          td.className = `s-${s}${isTimeLike(valStr) ? " time-cell" : ""}`;
+          td.textContent = valStr;
+          bindInlineEdit(td, rIdx, cIdx, { isScheduleCell: true });
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      }
+      table.appendChild(tbody);
+    }
+
+    function exportPng() {
+      const sh = scheduleData.sheets[activeSheetIdx];
+      if (!sh) return;
+
+      const scale = 2;
+      const pad = 28;
+      const fontFamily = '"PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+      const isMonthly = sh.name !== "2027輪值總表" && sh.rows.length >= 6;
+
+      // Measure layout
+      const totalWidth = 1180;
+      const contentW = totalWidth - pad * 2;
+      const widths = sh.colWidths || [13, 21, 13, 21, 13, 21, 13, 21];
+      const wSum = widths.reduce((a, b) => a + b, 0);
+      const colPx = widths.map((w) => (w / wSum) * contentW);
+      const colX = [pad];
+      for (let i = 0; i < colPx.length; i++) colX.push(colX[i] + colPx[i]);
+
+      const startRow = isMonthly ? 3 : 0;
+      const endRow = isMonthly ? sh.rows.length - 3 : sh.rows.length - 1;
+
+      // Calculate row heights for main table
+      const rowHeights = [];
+      for (let r = startRow; r <= endRow; r++) {
+        let maxLines = 1;
+        sh.rows[r].forEach((c) => {
+          const lines = String(c.v || "").split("\n").length;
+          if (lines > maxLines) maxLines = lines;
+        });
+        rowHeights.push(maxLines === 1 ? 34 : 20 * maxLines + 14);
+      }
+      const tableHeight = rowHeights.reduce((a, b) => a + b, 0);
+
+      const metaHeight = isMonthly ? 172 : 0;
+      const gapHeight = isMonthly ? 38 : 10;
+      const totalHeight = pad * 2 + metaHeight + gapHeight + tableHeight;
+
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.ceil(totalWidth * scale);
+      canvas.height = Math.ceil(totalHeight * scale);
+      const ctx = canvas.getContext("2d");
+      ctx.scale(scale, scale);
+
+      // Background
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, totalWidth, totalHeight);
+
+      function drawBox(x, y, w, h, bg, text, opts = {}) {
+        if (bg) {
+          ctx.fillStyle = bg;
+          ctx.fillRect(x, y, w, h);
+        }
+        ctx.strokeStyle = opts.border || "#000000";
+        ctx.lineWidth = opts.lineWidth || 1;
+        ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+
+        const str = String(text ?? "");
+        if (!str) return;
+        ctx.fillStyle = opts.color || "#000000";
+        ctx.font = `${opts.bold ? "700 " : ""}${opts.size || 14}px ${fontFamily}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const lines = str.split("\n");
+        const lh = (opts.size || 14) * 1.38;
+        const startY = y + h / 2 - ((lines.length - 1) * lh) / 2;
+        lines.forEach((line, i) => {
+          ctx.fillText(line, x + w / 2, startY + i * lh, w - 10);
+        });
+      }
+
+      let curY = pad;
+
+      // Draw Section 1: Meta Card (Theme, Manager, Host, DJ)
+      if (isMonthly) {
+        const cnMonth = sh.rows[0][2]?.v || sh.name;
+        const managerVal = sh.rows[0][7]?.v || "";
+        const lastIdx = sh.rows.length - 1;
+        const themeVal = sh.rows[lastIdx][7]?.v || "（尚未填寫主題）";
+        const spanVal = sh.rows[lastIdx][1]?.v || `${sh.rows[1][2]?.v || ""} ~ ${sh.rows[2][3]?.v || ""}`;
+
+        // Top green bar
+        drawBox(pad, curY, contentW, 44, "#B6D7A8", "", { lineWidth: 1.2 });
+        ctx.fillStyle = "#000000";
+        ctx.font = `700 18px ${fontFamily}`;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`116年 第 ${cnMonth} 工作月（${spanVal}）`, pad + 16, curY + 22);
+        ctx.textAlign = "right";
+        ctx.font = `700 15px ${fontFamily}`;
+        ctx.fillText(`早會組輪值襄經理：${managerVal}`, pad + contentW - 16, curY + 22);
+        curY += 54;
+
+        // Left: Theme box (320px wide) | Right: Host & DJ table
+        const themeW = 300;
+        const dutyX = pad + themeW + 16;
+        const dutyW = contentW - themeW - 16;
+        const boxH = 108;
+
+        drawBox(pad, curY, themeW, 34, "#F9CB9C", "🎯 本月主題", { bold: true, size: 14 });
+        drawBox(pad, curY + 34, themeW, boxH - 34, "#FFFBF5", themeVal, {
+          bold: themeVal !== "（尚未填寫主題）",
+          size: themeVal !== "（尚未填寫主題）" ? 17 : 13,
+          color: themeVal !== "（尚未填寫主題）" ? "#000000" : "#888888",
+        });
+
+        const dCols = [0.10, 0.13, 0.16, 0.16, 0.13, 0.16, 0.16].map((r) => r * dutyW);
+        const dHeaders = ["區間", "主持人", "主持起始日", "主持結束日", "DJ", "DJ 起始日", "DJ 結束日"];
+        let dx = dutyX;
+        dHeaders.forEach((h, i) => {
+          drawBox(dx, curY, dCols[i], 34, "#EEF5EB", h, { bold: true, size: 13 });
+          dx += dCols[i];
+        });
+
+        [{ label: "上半月", r: 1 }, { label: "下半月", r: 2 }].forEach(({ label, r }, idx) => {
+          const ry = curY + 34 + idx * 37;
+          const vals = [label, sh.rows[r][1]?.v, sh.rows[r][2]?.v, sh.rows[r][3]?.v, sh.rows[r][5]?.v, sh.rows[r][6]?.v, sh.rows[r][7]?.v];
+          let cx = dutyX;
+          vals.forEach((v, i) => {
+            drawBox(cx, ry, dCols[i], 37, i === 0 ? "#F7FAF6" : "#FFFFFF", v || "", { bold: i === 0, size: 13.5 });
+            cx += dCols[i];
+          });
+        });
+
+        curY += boxH + 10;
+
+        // Section 2 Heading
+        ctx.fillStyle = "#1E3A1E";
+        ctx.font = `700 15px ${fontFamily}`;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText("📅 早會行事曆", pad, curY + 18);
+        curY += 34;
+      }
+
+      // Draw Main Calendar Table
+      const styleBg = { 1: "#B6D7A8", 2: "#FFFFFF", 3: "#B6D7A8", 4: "#FFFFFF", 5: "#FFFF00", 6: "#F4CCCC", 7: "#F9CB9C", 9: "#FFFFFF" };
+      const mergeTopLeft = new Map();
+      const mergeCovered = new Set();
+      (sh.merges || []).forEach((m) => {
+        if (m.r1 < startRow || m.r2 > endRow) return;
+        mergeTopLeft.set(`${m.r1},${m.c1}`, m);
+        for (let r = m.r1; r <= m.r2; r++) {
+          for (let c = m.c1; c <= m.c2; c++) {
+            if (r !== m.r1 || c !== m.c1) mergeCovered.add(`${r},${c}`);
+          }
+        }
+      });
+
+      const rowY = [curY];
+      for (let i = 0; i < rowHeights.length; i++) rowY.push(rowY[i] + rowHeights[i]);
+
+      for (let r = startRow; r <= endRow; r++) {
+        const localR = r - startRow;
+        sh.rows[r].forEach((cell, c) => {
+          const key = `${r},${c}`;
+          if (mergeCovered.has(key)) return;
+          const m = mergeTopLeft.get(key);
+          const c2 = m ? m.c2 : c;
+          const r2 = m ? m.r2 : r;
+          const x = colX[c];
+          const y = rowY[localR];
+          const w = colX[c2 + 1] - colX[c];
+          const h = rowY[r2 - startRow + 1] - rowY[localR];
+          const s = cell.s ?? 4;
+          drawBox(x, y, w, h, styleBg[s] || "#FFFFFF", cell.v ?? "", {
+            bold: s === 1 || s === 3 || s === 6 || s === 7 || s === 9,
+            color: s === 6 ? "#990000" : "#000000",
+            size: s === 1 ? 15 : (s === 3 ? 13.5 : 13.5),
+          });
+        });
+      }
+
+      canvas.toBlob((blob) => {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `116年(2027)早會行事曆_${sh.name}.png`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        showToast(`✓ 已匯出 ${sh.name} PNG 圖片`);
+      }, "image/png");
+    }
+
+    async function loadSchedule(initial = false) {
+      if (activeEdit) return;
+      try {
+        const resp = await fetch("/api/schedule", { cache: "no-store" });
+        const data = await resp.json();
+        if (!scheduleData || data.version !== scheduleData.version) {
+          scheduleData = data;
+          if (initial && window.location.hash) {
+            const wanted = decodeURIComponent(window.location.hash.slice(1));
+            const idx = scheduleData.sheets.findIndex((s) => s.name === wanted);
+            if (idx >= 0) activeSheetIdx = idx;
+          }
+          renderTabs();
+          renderActiveSheet();
+          updateMetaInfo();
+        }
+        document.getElementById("syncText").textContent = "已即時同步";
+      } catch (e) {
+        document.getElementById("syncText").textContent = "連線中...";
+      }
+    }
+
+    loadSchedule(true);
+    setInterval(() => loadSchedule(false), 5000);
+  </script>
+</body>
+</html>

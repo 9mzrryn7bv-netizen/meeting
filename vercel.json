@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/api/export.xlsx", "destination": "/api/export" },
+    { "source": "/", "destination": "/index.html" }
+  ]
+}
